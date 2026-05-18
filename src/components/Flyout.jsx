@@ -190,6 +190,15 @@ export default function Flyout({ client, onClose, onApprove }) {
             <CheckCircle2 size={13} style={{ color: 'var(--c-success-text)', flexShrink: 0 }} />
             <span style={{ fontSize: 12, color: 'var(--c-success-text)' }}>
               Submitted to myUSCIS on {client.submittedAt}
+              {client.batchNum != null && (
+                <span style={{
+                  marginLeft: 8, padding: '1px 7px',
+                  background: 'var(--c-success-border)', borderRadius: 'var(--radius-full)',
+                  fontSize: 11, fontWeight: 600,
+                }}>
+                  Batch {client.batchNum}
+                </span>
+              )}
             </span>
           </div>
         )}

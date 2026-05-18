@@ -1,4 +1,149 @@
-export const CLIENTS_SEED = [
+const FIRST_NAMES = [
+  'Priya', 'Anjali', 'Sunita', 'Deepa', 'Kavita', 'Meena', 'Asha', 'Rekha', 'Shilpa', 'Nisha',
+  'Wei', 'Mei', 'Lin', 'Fang', 'Xin', 'Hui', 'Yan', 'Ying', 'Na', 'Jing',
+  'Maria', 'Isabella', 'Sofia', 'Camila', 'Valentina', 'Yuki', 'Keiko', 'Haruka', 'Sakura', 'Akiko',
+  'Fatima', 'Aisha', 'Nadia', 'Leila', 'Zara', 'Svetlana', 'Natasha', 'Elena', 'Olga', 'Irina',
+  'Arjun', 'Rahul', 'Vikram', 'Rohan', 'Nikhil', 'Sanjay', 'Deepak', 'Amit', 'Vivek', 'Ravi',
+  'Hao', 'Ming', 'Jun', 'Bo', 'Wei', 'Carlos', 'Miguel', 'Diego', 'Andres', 'Felipe',
+  'Kwame', 'Kofi', 'Emeka', 'Tariq', 'Omar', 'Ahmed', 'Hassan', 'Pavel', 'Dmitri', 'Ivan',
+  'Hiroshi', 'Kenji', 'Takeshi', 'Yoshi', 'Ryo', 'Jae', 'Min', 'Hyun', 'Sung', 'Jin',
+]
+
+const LAST_NAMES = [
+  'Sharma', 'Patel', 'Singh', 'Gupta', 'Kumar', 'Joshi', 'Verma', 'Das', 'Rao', 'Mehta',
+  'Chen', 'Wang', 'Liu', 'Zhang', 'Wu', 'Yang', 'Li', 'Zhou', 'Huang', 'Lin',
+  'Rodriguez', 'Garcia', 'Martinez', 'Lopez', 'Hernandez', 'Gonzalez', 'Perez', 'Flores', 'Torres', 'Reyes',
+  'Tanaka', 'Yamamoto', 'Suzuki', 'Kobayashi', 'Ito', 'Watanabe', 'Sato', 'Nakamura', 'Hayashi', 'Kato',
+  'Hassan', 'Al-Hassan', 'Ibrahim', 'Petrov', 'Ivanov', 'Volkov', 'Novak', 'Kowalski', 'Kim', 'Park',
+  'Asante', 'Okonkwo', 'Mensah', 'Shah', 'Iyer', 'Nair', 'Reddy', 'Kapoor', 'Bose', 'Popova',
+]
+
+const EMPLOYERS = [
+  { name: 'Google LLC',           ein: '77-0493581' },
+  { name: 'Meta Platforms',       ein: '20-1288776' },
+  { name: 'Microsoft Corp',       ein: '91-1144442' },
+  { name: 'Amazon.com Inc',       ein: '91-1646860' },
+  { name: 'Apple Inc',            ein: '94-2404110' },
+  { name: 'Salesforce Inc',       ein: '94-3171935' },
+  { name: 'Stripe Inc',           ein: '26-3297083' },
+  { name: 'Airbnb Inc',           ein: '26-3051428' },
+  { name: 'Uber Technologies',    ein: '45-2647441' },
+  { name: 'Netflix Inc',          ein: '77-0468657' },
+  { name: 'OpenAI LLC',           ein: '83-2237038' },
+  { name: 'Databricks Inc',       ein: '47-2337408' },
+  { name: 'Palantir Technologies',ein: '68-0551271' },
+  { name: 'Snowflake Inc',        ein: '46-0636374' },
+  { name: 'Figma Inc',            ein: '45-5111722' },
+  { name: 'Notion Labs',          ein: '82-4254552' },
+  { name: 'Coinbase Inc',         ein: '45-4532218' },
+  { name: 'Twilio Inc',           ein: '26-3311916' },
+  { name: 'Datadog Inc',          ein: '47-1836492' },
+  { name: 'Robinhood Markets',    ein: '47-4428421' },
+]
+
+const COUNTRIES = [
+  'India', 'India', 'India', 'India', 'India', 'India', 'India',
+  'China', 'China', 'China', 'China',
+  'Mexico', 'Brazil', 'Canada', 'Japan', 'South Korea',
+  'Philippines', 'Nigeria', 'Ghana', 'Egypt',
+  'Russia', 'UAE', 'Turkey', 'Pakistan', 'Ukraine',
+]
+
+const JOB_ROLES = [
+  { title: 'Software Engineer III',      soc: '15-1252', socLabel: 'Software Developers',      wageLevel: 'Level III' },
+  { title: 'Senior Software Engineer',   soc: '15-1252', socLabel: 'Software Developers',      wageLevel: 'Level III' },
+  { title: 'Staff Engineer',             soc: '15-1252', socLabel: 'Software Developers',      wageLevel: 'Level IV'  },
+  { title: 'Product Manager II',         soc: '11-2021', socLabel: 'Marketing Managers',       wageLevel: 'Level II'  },
+  { title: 'Senior Data Scientist',      soc: '15-2051', socLabel: 'Data Scientists',          wageLevel: 'Level III' },
+  { title: 'ML Engineer',                soc: '15-2051', socLabel: 'Data Scientists',          wageLevel: 'Level III' },
+  { title: 'Solutions Architect',        soc: '15-1299', socLabel: 'Computer Occupations',     wageLevel: 'Level II'  },
+  { title: 'Principal Engineer',         soc: '15-1252', socLabel: 'Software Developers',      wageLevel: 'Level IV'  },
+  { title: 'Backend Engineer',           soc: '15-1252', socLabel: 'Software Developers',      wageLevel: 'Level II'  },
+  { title: 'Hardware Engineer',          soc: '17-2061', socLabel: 'Hardware Engineers',       wageLevel: 'Level II'  },
+  { title: 'AI Safety Researcher',       soc: '15-2051', socLabel: 'Data Scientists',          wageLevel: 'Level IV'  },
+  { title: 'Principal Data Engineer',    soc: '15-1243', socLabel: 'Database Architects',      wageLevel: 'Level III' },
+  { title: 'DevOps Engineer',            soc: '15-1244', socLabel: 'Network Support Specialists', wageLevel: 'Level II' },
+  { title: 'Security Engineer',          soc: '15-1212', socLabel: 'Info Security Analysts',   wageLevel: 'Level III' },
+  { title: 'Frontend Engineer',          soc: '15-1252', socLabel: 'Software Developers',      wageLevel: 'Level II'  },
+]
+
+const WORKSITES = [
+  'Mountain View, CA', 'Menlo Park, CA', 'Redmond, WA', 'Seattle, WA', 'Cupertino, CA',
+  'San Francisco, CA', 'New York, NY', 'Austin, TX', 'Boston, MA', 'Chicago, IL',
+]
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+
+function generateClient(i) {
+  const firstName = FIRST_NAMES[i % FIRST_NAMES.length]
+  const lastName  = LAST_NAMES[(i * 17 + 11) % LAST_NAMES.length]
+  const employer  = EMPLOYERS[(i * 3 + 1) % EMPLOYERS.length]
+  const country   = COUNTRIES[(i * 7 + 2) % COUNTRIES.length]
+  const role      = JOB_ROLES[(i * 4) % JOB_ROLES.length]
+  const worksite  = WORKSITES[(i * 6 + 1) % WORKSITES.length]
+
+  const name     = `${firstName} ${lastName}`
+  const initials = `${firstName[0]}${lastName[0]}`
+  const dob      = `${MONTHS[(i * 3) % 12]} ${1 + (i % 28)}, ${1983 + (i % 15)}`
+
+  const isDraftNoPassport = (i % 20 >= 13 && i % 20 < 17) && i % 5 === 0
+  const passport = isDraftNoPassport
+    ? '—'
+    : `${LETTERS[(i * 3) % 26]}${String(1000000 + i * 7919).slice(0, 7)}`
+  const passExp  = passport === '—' ? '—' : `${MONTHS[(i * 5) % 12]} ${2026 + (i % 4)}`
+
+  const statusRoll = i % 20
+  let status, pct, sig, flags, submittedAt
+
+  if (statusRoll < 8) {
+    status = 'Ready'; pct = 100; sig = 'Signed'; flags = []; submittedAt = null
+
+  } else if (statusRoll < 13) {
+    const hr = 9 + (i % 8)
+    const mn = String((i * 7) % 60).padStart(2, '0')
+    const ampm = i % 2 === 0 ? 'AM' : 'PM'
+    status = 'Submitted'; pct = 100; sig = 'Signed'; flags = []
+    submittedAt = `Mar ${1 + (i % 3)}, 2026 · ${hr}:${mn} ${ampm}`
+
+  } else if (statusRoll < 17) {
+    status = 'Draft'; pct = 30 + (i % 45); sig = 'Not sent'; submittedAt = null
+    const flagKind = i % 4
+    if (flagKind === 0)
+      flags = [{ type: 'warning', field: 'passport', msg: 'Passport not uploaded. Beneficiary notified.' }]
+    else if (flagKind === 1)
+      flags = [{ type: 'warning', field: 'wageLevel', msg: 'Wage level requires attorney determination before submission.' }]
+    else if (flagKind === 2)
+      flags = [{ type: 'warning', field: 'sig', msg: 'G-28 not sent — employer HR contact email is missing.' }]
+    else
+      flags = []
+
+  } else {
+    status = 'Needs Review'; pct = 72 + (i % 22); sig = i % 2 === 0 ? 'Pending' : 'Signed'; submittedAt = null
+    const flagKind = i % 3
+    if (flagKind === 0)
+      flags = [{ type: 'warning', field: 'soc', msg: `SOC ${role.soc} may not align with '${role.title}' duties. Attorney confirmation required.` }]
+    else if (flagKind === 1)
+      flags = [{ type: 'error', field: 'wageLevel', msg: `OEWS prevailing wage for ${role.soc} may require Level ${role.wageLevel === 'Level II' ? 'III' : 'II'} — compliance review risk.` }]
+    else
+      flags = [{ type: 'error', field: 'passport', msg: `Name mismatch: HRIS vs. passport. Confirm legal name before submission.` }]
+  }
+
+  return {
+    id: i + 13,
+    name, initials,
+    employer: employer.name, ein: employer.ein,
+    country, citizenship: country,
+    dob, passport, passExp,
+    jobTitle: role.title, soc: role.soc, socLabel: role.socLabel,
+    wageLevel: (status === 'Draft' && i % 5 === 0) ? '—' : role.wageLevel,
+    worksite,
+    status, pct, sig, flags, submittedAt,
+    batchNum: status === 'Submitted' ? 1 : null,
+  }
+}
+
+export const CLIENTS_SEED_BASE = [
   {
     id: 1, name: 'Priya Sharma', initials: 'PS',
     employer: 'Google LLC', ein: '77-0493581',
@@ -58,7 +203,7 @@ export const CLIENTS_SEED = [
     dob: 'Sep 18, 1991', passport: 'TK2837465', passExp: 'Jun 2028',
     jobTitle: 'Hardware Engineer', soc: '17-2061', socLabel: 'Hardware Engineers',
     wageLevel: 'Level II', worksite: 'Cupertino, CA',
-    status: 'Submitted', pct: 100, sig: 'Signed', flags: [], submittedAt: 'Mar 2, 2026 · 9:14 AM',
+    status: 'Submitted', pct: 100, sig: 'Signed', flags: [], submittedAt: 'Mar 2, 2026 · 9:14 AM', batchNum: 1,
   },
   {
     id: 7, name: 'Ahmed Hassan', initials: 'AH',
@@ -101,7 +246,7 @@ export const CLIENTS_SEED = [
     dob: 'Mar 25, 1990', passport: 'E12938471', passExp: 'Dec 2027',
     jobTitle: 'Content Strategist', soc: '27-3041', socLabel: 'Editors',
     wageLevel: 'Level II', worksite: 'Los Gatos, CA',
-    status: 'Submitted', pct: 100, sig: 'Signed', flags: [], submittedAt: 'Mar 1, 2026 · 2:47 PM',
+    status: 'Submitted', pct: 100, sig: 'Signed', flags: [], submittedAt: 'Mar 1, 2026 · 2:47 PM', batchNum: 1,
   },
   {
     id: 11, name: 'Fatima Al-Hassan', initials: 'FA',
@@ -127,6 +272,10 @@ export const CLIENTS_SEED = [
     submittedAt: null,
   },
 ]
+
+const GENERATED = Array.from({ length: 308 }, (_, i) => generateClient(i))
+
+export const CLIENTS_SEED = [...CLIENTS_SEED_BASE, ...GENERATED]
 
 export const STATUS_META = {
   'Ready':       { bg: 'var(--c-success-bg)',  border: 'var(--c-success-border)',  text: 'var(--c-success-text)',  dot: 'var(--c-success)'  },

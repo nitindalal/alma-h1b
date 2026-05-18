@@ -1,9 +1,11 @@
-import { useState, useMemo } from 'react'
-import { AlertTriangle, CheckCircle2, Clock, Minus, ChevronRight, Sparkles } from 'lucide-react'
+import { useState, useMemo, useEffect, useRef } from 'react'
+import { AlertTriangle, CheckCircle2, Clock, Minus, ChevronRight, Sparkles, ChevronLeft } from 'lucide-react'
 import { CLIENTS_SEED, STATUS_META } from './data'
 import Flyout from './components/Flyout'
 
 const FILTERS = ['All', 'Ready', 'Needs Review', 'Submitted', 'Draft']
+const PAGE_SIZE = 50
+const BATCH_LIMIT = 250
 
 function StatusBadge({ status }) {
   const m = STATUS_META[status] || STATUS_META['Draft']
@@ -68,11 +70,76 @@ function StatCard({ label, count, color, active, onClick }) {
   )
 }
 
+function Pagination({ currentPage, totalPages, onPage }) {
+  const pages = []
+  for (let p = 1; p <= totalPages; p++) {
+    if (p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1) {
+      pages.push(p)
+    }
+  }
+
+  const items = []
+  for (let i = 0; i < pages.length; i++) {
+    if (i > 0 && pages[i] - pages[i - 1] > 1) {
+      items.push('…')
+    }
+    items.push(pages[i])
+  }
+
+  const btnStyle = (active) => ({
+    minWidth: 28, height: 28, padding: '0 6px',
+    fontSize: 12, borderRadius: 'var(--radius-sm)',
+    fontWeight: active ? 600 : 400,
+    background: active ? 'var(--c-bg-tertiary)' : 'var(--c-bg)',
+    color: active ? 'var(--c-text-primary)' : 'var(--c-text-secondary)',
+    border: `1px solid ${active ? 'var(--c-border-strong)' : 'var(--c-border)'}`,
+  })
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+      <button
+        disabled={currentPage === 1}
+        onClick={() => onPage(currentPage - 1)}
+        style={btnStyle(false)}
+      >
+        <ChevronLeft size={12} />
+      </button>
+      {items.map((item, i) =>
+        item === '…' ? (
+          <span key={`ellipsis-${i}`} style={{ fontSize: 12, color: 'var(--c-text-tertiary)', padding: '0 4px' }}>…</span>
+        ) : (
+          <button
+            key={item}
+            onClick={() => onPage(item)}
+            style={btnStyle(item === currentPage)}
+          >
+            {item}
+          </button>
+        )
+      )}
+      <button
+        disabled={currentPage === totalPages}
+        onClick={() => onPage(currentPage + 1)}
+        style={btnStyle(false)}
+      >
+        <ChevronRight size={12} />
+      </button>
+    </div>
+  )
+}
+
 export default function App() {
   const [clients, setClients] = useState(CLIENTS_SEED.map(c => ({ ...c })))
   const [filter, setFilter] = useState('All')
   const [selectedId, setSelectedId] = useState(null)
   const [hoveredId, setHoveredId] = useState(null)
+  const [selectedIds, setSelectedIds] = useState(new Set())
+  const [currentPage, setCurrentPage] = useState(1)
+  const [nextBatchNum, setNextBatchNum] = useState(2)
+
+  const headerCheckRef = useRef(null)
+
+  useEffect(() => { setCurrentPage(1) }, [filter])
 
   const counts = useMemo(() => ({
     All:           clients.length,
@@ -87,17 +154,87 @@ export default function App() {
     [clients, filter]
   )
 
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE)
+
+  const paginated = useMemo(() => {
+    const page = Math.min(currentPage, Math.max(1, totalPages))
+    return filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  }, [filtered, currentPage, totalPages])
+
+  const readyIdsOnPage = useMemo(
+    () => paginated.filter(c => c.status === 'Ready').map(c => c.id),
+    [paginated]
+  )
+
+  const selectedOnPage = readyIdsOnPage.filter(id => selectedIds.has(id))
+  const pageCheckState =
+    selectedOnPage.length === 0 ? 'none'
+    : selectedOnPage.length === readyIdsOnPage.length ? 'all'
+    : 'some'
+
+  useEffect(() => {
+    if (headerCheckRef.current) {
+      headerCheckRef.current.indeterminate = pageCheckState === 'some'
+    }
+  }, [pageCheckState])
+
+  function toggleId(id) {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else if (next.size < BATCH_LIMIT) next.add(id)
+      return next
+    })
+  }
+
+  function togglePage() {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      if (pageCheckState === 'all') {
+        readyIdsOnPage.forEach(id => next.delete(id))
+      } else {
+        for (const id of readyIdsOnPage) {
+          if (next.size >= BATCH_LIMIT) break
+          next.add(id)
+        }
+      }
+      return next
+    })
+  }
+
   const selectedClient = clients.find(c => c.id === selectedId) ?? null
 
-  function handleApprove(id) {
+  function timestamp() {
     const now = new Date()
     const hr = now.getHours(), mn = String(now.getMinutes()).padStart(2, '0')
     const ampm = hr >= 12 ? 'PM' : 'AM'
     const hr12 = hr > 12 ? hr - 12 : hr || 12
+    return `Mar 3, 2026 · ${hr12}:${mn} ${ampm}`
+  }
+
+  function handleApprove(id) {
     setClients(prev => prev.map(c => c.id === id
-      ? { ...c, status: 'Submitted', submittedAt: `Mar 3, 2026 · ${hr12}:${mn} ${ampm}` }
+      ? { ...c, status: 'Submitted', submittedAt: timestamp(), batchNum: nextBatchNum }
       : c
     ))
+    setSelectedIds(prev => { const next = new Set(prev); next.delete(id); return next })
+    setNextBatchNum(n => n + 1)
+  }
+
+  function handleSubmitBatch() {
+    const count = selectedIds.size
+    if (!count) return
+    if (window.confirm(`Submit ${count} selected registration${count !== 1 ? 's' : ''} to myUSCIS?`)) {
+      const ts = timestamp()
+      const batchNum = nextBatchNum
+      setClients(prev => prev.map(c =>
+        selectedIds.has(c.id)
+          ? { ...c, status: 'Submitted', submittedAt: ts, batchNum }
+          : c
+      ))
+      setSelectedIds(new Set())
+      setNextBatchNum(n => n + 1)
+    }
   }
 
   const STAT_DEFS = [
@@ -109,6 +246,9 @@ export default function App() {
   ]
 
   const completionPct = Math.round((counts.Submitted / clients.length) * 100)
+  const safePage = Math.min(currentPage, Math.max(1, totalPages))
+  const rangeStart = (safePage - 1) * PAGE_SIZE + 1
+  const rangeEnd = Math.min(safePage * PAGE_SIZE, filtered.length)
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--c-bg-secondary)' }}>
@@ -146,6 +286,32 @@ export default function App() {
         </div>
       </div>
 
+      {/* Batch selection banner */}
+      {selectedIds.size > 0 && (
+        <div style={{
+          position: 'sticky', top: 56, zIndex: 25,
+          background: 'var(--c-info-bg)', borderBottom: '1px solid var(--c-info-border)',
+          padding: '10px 32px',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        }}>
+          <span style={{ fontSize: 13, color: 'var(--c-info-text)', fontWeight: 500 }}>
+            {selectedIds.size} registration{selectedIds.size !== 1 ? 's' : ''} selected
+            {selectedIds.size < BATCH_LIMIT
+              ? <> &nbsp;·&nbsp; <span style={{ fontWeight: 400 }}>{BATCH_LIMIT - selectedIds.size} slots remaining</span></>
+              : <> &nbsp;·&nbsp; <span style={{ fontWeight: 600 }}>Batch limit reached</span></>
+            }
+          </span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button onClick={() => setSelectedIds(new Set())} style={{ fontSize: 12 }}>
+              Clear selection
+            </button>
+            <button className="btn-primary" onClick={handleSubmitBatch} style={{ fontSize: 12 }}>
+              Submit batch ({selectedIds.size})
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Main content */}
       <div style={{ maxWidth: 1200, margin: '0 auto', padding: '28px 32px' }}>
 
@@ -172,23 +338,19 @@ export default function App() {
             <button
               className="btn-primary"
               onClick={() => {
-                const ready = clients.filter(c => c.status === 'Ready')
-                if (!ready.length) return window.alert('No Ready registrations to submit.')
-                if (window.confirm(`Submit all ${ready.length} Ready registrations to myUSCIS?`)) {
-                  const now = new Date()
-                  const hr = now.getHours(), mn = String(now.getMinutes()).padStart(2, '0')
-                  const ampm = hr >= 12 ? 'PM' : 'AM'
-                  const hr12 = hr > 12 ? hr - 12 : hr || 12
-                  setClients(prev => prev.map(c =>
-                    c.status === 'Ready'
-                      ? { ...c, status: 'Submitted', submittedAt: `Mar 3, 2026 · ${hr12}:${mn} ${ampm}` }
-                      : c
-                  ))
-                }
+                setSelectedIds(prev => {
+                  const next = new Set(prev)
+                  for (const c of clients.filter(c => c.status === 'Ready')) {
+                    if (next.size >= BATCH_LIMIT) break
+                    next.add(c.id)
+                  }
+                  return next
+                })
               }}
               style={{ fontSize: 12 }}
+              title={counts.Ready > BATCH_LIMIT ? `Selects first ${BATCH_LIMIT} of ${counts.Ready} Ready` : undefined}
             >
-              Submit all Ready ({counts.Ready})
+              Select all Ready ({counts.Ready})
             </button>
           </div>
         </div>
@@ -259,14 +421,25 @@ export default function App() {
           <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--c-border)', background: 'var(--c-bg-secondary)' }}>
+                {/* Checkbox header */}
+                <th style={{ width: 40, padding: '9px 0 9px 14px', textAlign: 'center' }}>
+                  <input
+                    ref={headerCheckRef}
+                    type="checkbox"
+                    checked={pageCheckState === 'all'}
+                    onChange={togglePage}
+                    disabled={readyIdsOnPage.length === 0}
+                    style={{ cursor: readyIdsOnPage.length === 0 ? 'not-allowed' : 'pointer' }}
+                  />
+                </th>
                 {[
-                  { label: 'Beneficiary',   w: '22%' },
-                  { label: 'Employer',       w: '18%' },
+                  { label: 'Beneficiary',   w: '20%' },
+                  { label: 'Employer',       w: '16%' },
                   { label: 'Country',        w: '10%' },
-                  { label: 'Status',         w: '13%' },
-                  { label: 'Completeness',   w: '17%' },
-                  { label: 'G-28',           w: '12%' },
-                  { label: '',               w: '8%'  },
+                  { label: 'Status',         w: '12%' },
+                  { label: 'Completeness',   w: '15%' },
+                  { label: 'G-28',           w: '11%' },
+                  { label: '',               w: '6%'  },
                 ].map((col, i) => (
                   <th key={i} style={{
                     textAlign: 'left', padding: '9px 14px', width: col.w,
@@ -279,100 +452,131 @@ export default function App() {
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 ? (
+              {paginated.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ padding: '40px 14px', textAlign: 'center', color: 'var(--c-text-tertiary)', fontSize: 13 }}>
+                  <td colSpan={8} style={{ padding: '40px 14px', textAlign: 'center', color: 'var(--c-text-tertiary)', fontSize: 13 }}>
                     No registrations in this category
                   </td>
                 </tr>
-              ) : filtered.map(c => (
-                <tr
-                  key={c.id}
-                  onClick={() => setSelectedId(c.id)}
-                  onMouseEnter={() => setHoveredId(c.id)}
-                  onMouseLeave={() => setHoveredId(null)}
-                  style={{
-                    borderBottom: '1px solid var(--c-border)',
-                    cursor: 'pointer',
-                    background: selectedId === c.id ? 'var(--c-info-bg)' : hoveredId === c.id ? 'var(--c-bg-secondary)' : 'var(--c-bg)',
-                    transition: 'background 0.1s',
-                  }}
-                >
-                  {/* Beneficiary */}
-                  <td style={{ padding: '11px 14px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                      <div style={{
-                        width: 28, height: 28, borderRadius: '50%',
-                        background: 'var(--c-info-bg)', border: '1px solid var(--c-info-border)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        fontSize: 10, fontWeight: 600, color: 'var(--c-info-text)', flexShrink: 0,
-                      }}>
-                        {c.initials}
-                      </div>
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--c-text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {c.name}
+              ) : paginated.map(c => {
+                const isReady = c.status === 'Ready'
+                const isChecked = selectedIds.has(c.id)
+                const isDisabled = !isReady || (!isChecked && selectedIds.size >= BATCH_LIMIT)
+
+                return (
+                  <tr
+                    key={c.id}
+                    onClick={() => setSelectedId(c.id)}
+                    onMouseEnter={() => setHoveredId(c.id)}
+                    onMouseLeave={() => setHoveredId(null)}
+                    style={{
+                      borderBottom: '1px solid var(--c-border)',
+                      cursor: 'pointer',
+                      background: selectedId === c.id ? 'var(--c-info-bg)' : hoveredId === c.id ? 'var(--c-bg-secondary)' : 'var(--c-bg)',
+                      transition: 'background 0.1s',
+                    }}
+                  >
+                    {/* Checkbox */}
+                    <td
+                      style={{ padding: '11px 0 11px 14px', textAlign: 'center', width: 40 }}
+                      onClick={e => e.stopPropagation()}
+                    >
+                      {isReady && (
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          disabled={isDisabled}
+                          onChange={() => toggleId(c.id)}
+                          style={{ cursor: isDisabled ? 'not-allowed' : 'pointer' }}
+                        />
+                      )}
+                    </td>
+
+                    {/* Beneficiary */}
+                    <td style={{ padding: '11px 14px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                        <div style={{
+                          width: 28, height: 28, borderRadius: '50%',
+                          background: 'var(--c-info-bg)', border: '1px solid var(--c-info-border)',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          fontSize: 10, fontWeight: 600, color: 'var(--c-info-text)', flexShrink: 0,
+                        }}>
+                          {c.initials}
                         </div>
-                        {c.flags.length > 0 ? (
-                          <div style={{ fontSize: 11, color: 'var(--c-danger-text)', display: 'flex', alignItems: 'center', gap: 3 }}>
-                            <AlertTriangle size={10} />
-                            {c.flags.length} issue{c.flags.length > 1 ? 's' : ''}
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--c-text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {c.name}
                           </div>
-                        ) : (
-                          <div style={{ fontSize: 11, color: 'var(--c-text-tertiary)' }}>No issues</div>
-                        )}
+                          {c.flags.length > 0 ? (
+                            <div style={{ fontSize: 11, color: 'var(--c-danger-text)', display: 'flex', alignItems: 'center', gap: 3 }}>
+                              <AlertTriangle size={10} />
+                              {c.flags.length} issue{c.flags.length > 1 ? 's' : ''}
+                            </div>
+                          ) : (
+                            <div style={{ fontSize: 11, color: 'var(--c-text-tertiary)' }}>No issues</div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </td>
+                    </td>
 
-                  {/* Employer */}
-                  <td style={{ padding: '11px 14px' }}>
-                    <span style={{ fontSize: 13, color: 'var(--c-text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>
-                      {c.employer}
-                    </span>
-                  </td>
+                    {/* Employer */}
+                    <td style={{ padding: '11px 14px' }}>
+                      <span style={{ fontSize: 13, color: 'var(--c-text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>
+                        {c.employer}
+                      </span>
+                    </td>
 
-                  {/* Country */}
-                  <td style={{ padding: '11px 14px', fontSize: 12, color: 'var(--c-text-secondary)' }}>
-                    {c.country}
-                  </td>
+                    {/* Country */}
+                    <td style={{ padding: '11px 14px', fontSize: 12, color: 'var(--c-text-secondary)' }}>
+                      {c.country}
+                    </td>
 
-                  {/* Status */}
-                  <td style={{ padding: '11px 14px' }}>
-                    <StatusBadge status={c.status} />
-                  </td>
+                    {/* Status */}
+                    <td style={{ padding: '11px 14px' }}>
+                      <StatusBadge status={c.status} />
+                    </td>
 
-                  {/* Completeness */}
-                  <td style={{ padding: '11px 14px' }}>
-                    <ProgressBar pct={c.pct} />
-                  </td>
+                    {/* Completeness */}
+                    <td style={{ padding: '11px 14px' }}>
+                      <ProgressBar pct={c.pct} />
+                    </td>
 
-                  {/* G-28 */}
-                  <td style={{ padding: '11px 14px' }}>
-                    <SigCell sig={c.sig} />
-                  </td>
+                    {/* G-28 */}
+                    <td style={{ padding: '11px 14px' }}>
+                      <SigCell sig={c.sig} />
+                    </td>
 
-                  {/* Action */}
-                  <td style={{ padding: '11px 14px', textAlign: 'right' }}>
-                    <ChevronRight size={14} style={{ color: 'var(--c-text-tertiary)' }} />
-                  </td>
-                </tr>
-              ))}
+                    {/* Action */}
+                    <td style={{ padding: '11px 14px', textAlign: 'right' }}>
+                      <ChevronRight size={14} style={{ color: 'var(--c-text-tertiary)' }} />
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
 
-          {/* Table footer */}
+          {/* Footer: pagination + sync note */}
           <div style={{
             padding: '10px 14px', borderTop: '1px solid var(--c-border)',
-            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
             background: 'var(--c-bg-secondary)',
           }}>
-            <span style={{ fontSize: 11, color: 'var(--c-text-tertiary)' }}>
-              Showing {filtered.length} of {clients.length} registrations
-            </span>
-            <span style={{ fontSize: 11, color: 'var(--c-text-tertiary)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 11, color: 'var(--c-text-tertiary)' }}>
+                Showing {rangeStart}–{rangeEnd} of {filtered.length}
+                {selectedIds.size > 0 && (
+                  <> &nbsp;·&nbsp; <span style={{ color: 'var(--c-info-text)', fontWeight: 500 }}>{selectedIds.size} selected across all pages</span></>
+                )}
+              </span>
+              <Pagination
+                currentPage={safePage}
+                totalPages={totalPages}
+                onPage={setCurrentPage}
+              />
+            </div>
+            <div style={{ marginTop: 6, fontSize: 10, color: 'var(--c-text-tertiary)' }}>
               Auto-populated from BambooHR · Synced Mar 1, 2026
-            </span>
+            </div>
           </div>
         </div>
       </div>
